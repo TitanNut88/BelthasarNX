@@ -19,7 +19,7 @@ endforeach()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
 
-set(CT_NX_VERSION "dev" CACHE STRING "The version the homebrew menu shows (as the Android build's ctVersionName)")
+set(CT_NX_VERSION "0.0.0-dev" CACHE STRING "The version the homebrew menu shows (as the Android build's ctVersionName)")
 option(CT_NX_NXLINK "Send stdout/stderr to nxlink -s instead of latest.log (a debug build)" OFF)
 
 # The desktop's crash report (src/crash_report.c) needs POSIX signals the Switch lacks: a stand-in with no-ops.
@@ -58,7 +58,7 @@ endif()
 # SDL2 and what it links statically on the Switch (EGL, glapi, drm_nouveau, libnx).
 target_link_libraries(Belthasar ${SDL2_STATIC_LDFLAGS} EGL glapi drm_nouveau nx m)
 
-nx_generate_nacp(Belthasar.nacp NAME "Belthasar" AUTHOR "BelthasarProject" VERSION "${CT_NX_VERSION}")
+nx_generate_nacp(Belthasar.nacp NAME "BelthasarNX" AUTHOR "TitanNut88, BelthasarProject" VERSION "${CT_NX_VERSION}")
 set(CT_NX_ICON ${CMAKE_CURRENT_SOURCE_DIR}/switch/icon.jpg)
 if(EXISTS ${CT_NX_ICON})
   nx_create_nro(Belthasar NACP Belthasar.nacp ICON ${CT_NX_ICON})
