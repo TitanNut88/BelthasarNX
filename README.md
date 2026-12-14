@@ -24,6 +24,7 @@ project's README.
 - **Controls:** the SNES layout on the Switch's own buttons (− Select, + Start). Click the right stick for the options
   overlay.
 - **Full guide:** [docs/SWITCH.md](docs/SWITCH.md). Status: experimental, runs on real hardware.
+- **Support:** if this port is useful to you, you can [buy me a coffee](https://buymeacoffee.com/titannut88). It's entirely optional; every download stays free.
 
 Not affiliated with Square Enix, Nintendo or the upstream project's author.
 
