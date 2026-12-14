@@ -24,6 +24,7 @@ static const char* const ASSETS_NAME = "ct_assets.dat";
 __attribute__((weak)) pid_t getpid(void) { return 1; }
 __attribute__((weak)) int dup(int fd) { (void)fd; errno = ENOSYS; return -1; }
 __attribute__((weak)) int dup2(int a, int b) { (void)a; (void)b; errno = ENOSYS; return -1; }
+__attribute__((weak)) int fsync(int fd) { (void)fd; return 0; }   // (fclose flushes the SD card's file anyway)
 __attribute__((weak)) ssize_t readlink(const char* restrict p, char* restrict b, size_t n) {
   (void)p; (void)b; (void)n; errno = ENOSYS; return -1;
 }
@@ -75,6 +76,56 @@ static void nxSay(const char* text) {
   consoleExit(NULL);
 }
 
+// ---- the battery save (nx.h) --------------------------------------------------------------------------------
+// The SD card's filesystem renames only onto a free name, so the swap is two renames, with the previous save kept
+// as .bak: a cut between them leaves .bak (the last save) and .tmp (the new one), never nothing.
+int CtSwitchSaveFile(const char* path, const void* data, size_t len) {
+  char tmp[1024], bak[1024];
+  snprintf(tmp, sizeof tmp, "%s.tmp", path);
+  snprintf(bak, sizeof bak, "%s.bak", path);
+  FILE* f = fopen(tmp, "wb");
+  if (!f) { printf("[nx] save: cannot create %s\n", tmp); return 0; }
+  int ok = fwrite(data, 1, len, f) == len;
+  ok = (fflush(f) == 0) && ok;
+  if (ok) fsync(fileno(f));
+  ok = (fclose(f) == 0) && ok;
+  if (!ok) { remove(tmp); printf("[nx] save: writing %s failed\n", tmp); return 0; }
+  remove(bak);
+  int hadOld = rename(path, bak) == 0;
+  if (rename(tmp, path) != 0) {
+    if (hadOld) rename(bak, path);              // put the last save back
+    printf("[nx] save: %s -> %s failed\n", tmp, path);
+    return 0;
+  }
+  return 1;
+}
+
+// ---- the HOME menu and sleep ---------------------------------------------------------------------------------
+// libnx suspends the whole game while the HOME menu is open or the console sleeps. SDL's Switch driver passes
+// none of that on, so the host would see one long frame on return and run to catch up. The applet hook turns it
+// into the SDL events Android's lifecycle gives (field_nmi.c resets its clock on SDL_APP_DIDENTERFOREGROUND).
+static AppletHookCookie g_appletCookie;
+static int g_inForeground = 1;
+static void pushAppEvent(Uint32 type) {
+  SDL_Event e;
+  SDL_zero(e);
+  e.type = type;
+  SDL_PushEvent(&e);
+}
+static void appletChanged(AppletHookType hook, void* param) {
+  (void)param;
+  if (hook == AppletHookType_OnFocusState) {
+    int in = appletGetFocusState() == AppletFocusState_InFocus;
+    if (in == g_inForeground) return;
+    g_inForeground = in;
+    if (!in) { pushAppEvent(SDL_APP_WILLENTERBACKGROUND); printf("[nx] out of focus\n"); }
+    else { pushAppEvent(SDL_APP_DIDENTERFOREGROUND); printf("[nx] back in focus\n"); }
+  } else if (hook == AppletHookType_OnResume) {    // out of sleep
+    pushAppEvent(SDL_APP_DIDENTERFOREGROUND);
+    printf("[nx] resumed\n");
+  }
+}
+
 int CtSwitchConfigure(int* outArgc, char*** outArgv) {
 #ifdef CT_NX_NXLINK
   // A debug build sends its output to `nxlink -s` on the computer that sent it (docs/SWITCH.md).
@@ -121,6 +172,7 @@ int CtSwitchConfigure(int* outArgc, char*** outArgv) {
   // The controllers: SDL's Switch driver reports them by position (its "Switch Controller" mapping), which is how
   // the SNES pad sits too, so the default bindings (settings.c) are the buttons' own letters.
   SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+  appletHook(&g_appletCookie, appletChanged, NULL);
 
   int argc = *outArgc;
   char** argv = *outArgv;

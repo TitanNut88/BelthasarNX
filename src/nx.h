@@ -1,6 +1,7 @@
 // nx.h -- the Nintendo Switch host's start (src/nx.c): where the player's files live on the SD card. docs/SWITCH.md.
 #ifndef CT_NX_H
 #define CT_NX_H
+#include <stddef.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -11,6 +12,11 @@ extern "C" {
 // stdout/stderr to latest.log there, and adds `--assets ct_assets.dat --boot` to a bare start. Returns 0 to go on,
 // else the exit status (the data is missing: a text screen said so and waited for +).
 int CtSwitchConfigure(int* argc, char*** argv);
+
+// The battery save, written so that a power cut or a crash mid-write cannot lose it: the image goes to
+// <path>.tmp and is synced, the previous file becomes <path>.bak, then <path>.tmp becomes <path>. Returns 1 on
+// success. (field.c's fieldSramStore calls it on the Switch.)
+int CtSwitchSaveFile(const char* path, const void* data, size_t len);
 
 #ifdef __cplusplus
 }
