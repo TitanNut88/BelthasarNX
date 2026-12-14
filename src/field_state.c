@@ -30,6 +30,9 @@
 #ifdef __ANDROID__
 #include "android.h"     // the device's data paths
 #endif
+#ifdef __SWITCH__
+#include "nx.h"          // CtSwitchSaveFile: the battery save through a temporary file
+#endif
 #include "launcher.h"    // data folder and ROM screen (Windows, Linux)
 #include "present.h"     // window and render backend
 #include "motion.h"      // internal scale and frames between (mods)
@@ -146,8 +149,12 @@ void fieldSramSink(int off, int v) {
   fieldSramStore();
 }
 void fieldSramStore(void) {                // a save, and the VM's store above
+#ifdef __SWITCH__
+  CtSwitchSaveFile(fieldSramPath(), g_sram, sizeof g_sram);   // through a temporary file, the last save kept (nx.c)
+#else
   FILE* f = fopen(fieldSramPath(), "wb");
   if (f) { fwrite(g_sram, 1, sizeof g_sram, f); fclose(f); }
+#endif
 }
 
 // (CT_WRAMLIFE=1 / --wramlife, the $7E lifetime probe: field_load.c)

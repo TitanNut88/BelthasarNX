@@ -22,7 +22,8 @@ sdmc:/switch/BelthasarNX/
   ct_sram.srm         a battery save, the desktop's or an emulator's 8 KB .srm (optional)
 ```
 
-The game also writes `ct_settings.ini` and `latest.log` there. A missing, damaged or other-version `ct_assets.dat` is
+The game also writes `ct_settings.ini` and `latest.log` there, `ct_sram.srm.bak` (the save before the last one) and,
+after a crash, `ct_crash.txt` and `ct_crash.state`. A missing, damaged or other-version `ct_assets.dat` is
 refused with a text screen that says which and waits for **+**.
 
 Start it from the homebrew menu opened **from a game held with R** (title takeover), not from the album: the album's
@@ -76,6 +77,16 @@ releases go through `release.yml` and its scan ([RELEASE.md](RELEASE.md)).
   backends are left out. No OpenMP: the option pictures (internal resolution, frames between) draw on one core, so
   leave those mods low on the Switch.
 - `src/rom_census.c` (`CT_ROM_CENSUS`, a desktop tool on mmap and SIGSEGV) passes the images through untouched.
+- **Saves.** A save at a save point writes `ct_sram.srm` through `ct_sram.srm.tmp` and keeps the previous file as
+  `ct_sram.srm.bak` (`CtSwitchSaveFile`), so a power cut or a crash mid-write leaves the last save. To go back one
+  save, rename `.bak` to `ct_sram.srm`.
+- **The HOME menu and sleep.** The system suspends the game while the HOME menu is open or the console sleeps. An
+  applet hook in `src/nx.c` turns focus and resume into SDL's `SDL_APP_WILLENTERBACKGROUND` /
+  `SDL_APP_DIDENTERFOREGROUND`, so the host resets its clock on return instead of running to catch up.
+- **Crash report.** `src/crash_report_nx.c` stands in for `src/crash_report.c` (POSIX signals): libnx's exception hook
+  appends to `ct_crash.txt` the frame, location and mode, the fault, the registers and a frame-pointer stack walk, with
+  addresses as offsets into `Belthasar.elf` (`aarch64-none-elf-addr2line -e build-switch/Belthasar.elf 0x...`), and
+  writes `ct_crash.state` through the host's saver. Atmosphère then writes its own report as well.
 
 ### Not done
 
